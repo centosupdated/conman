@@ -1,18 +1,14 @@
 Name:               conman
-Version:            0.2.7
-Release:            15%{?dist}
+Version:            0.2.8
+Release:            1%{?dist}
 Summary:            ConMan - The Console Manager
 
 Group:              Applications/System
-License:            GPLv2+
-URL:                http://home.gna.org/conman/
-Source0:            http://download.gna.org/%{name}/%{version}/%{name}-%{version}.tar.bz2
+License:            GPLv3+
+URL:                https://dun.github.io/conman/
+Source0:            https://github.com/dun/%{name}/archive/%{name}-%{version}.tar.gz#/%{name}-%{version}.tar.gz
 Source1:            %{name}.service
 Source2:            %{name}.logrotate
-Patch1:             conman-0.2.5-openfiles.patch
-Patch2:             conman-0.2.5-strftime.patch
-Patch3:             conman-0.2.7-num_threads.patch
-Patch4:             conman-0.2.7-hack-around-overflow-issue.patch
 
 BuildRoot:          %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 
@@ -38,23 +34,16 @@ Its features include:
   - executing Expect scripts across multiple consoles in parallel
 
 %prep
-%setup -q
-%patch1 -b .openfiles -p1
-%patch2 -b .strftime -p1
-%patch3 -b .num_threads -p1
-%patch4 -b .overflowfixhack -p1
+%setup -qn %{name}-%{name}-%{version}
+
+# fix paths
+sed -i -e 's|lib\/|share\/|g' lib/examples/*.exp
+
+# fix shebang
+sed -i -e 's|\/usr\/bin\/env perl|\/usr\/bin\/perl|g' conmen
+
 
 %build
-# not really lib material, more like share
-mv lib share
-chmod -x share/examples/*.exp
-%{__perl} -pi.orig -e 's|cd lib|cd share|g' \
-    Makefile.in
-%{__perl} -pi -e 's|lib\/|share\/|g' \
-    Makefile.in share/examples/*.exp
-# don't strip the bins on install, let find-debug.sh do it
-%{__perl} -pi -e 's|-m 755 -s conman|-m 755 conman|g' \
-    Makefile.in
 
 # This is a bit rough, it builds as PIE client tool (conman)
 # in addition to PIEing daemon (conmand). But for finer granularity,
@@ -80,8 +69,12 @@ install -m 0644 %{SOURCE2} $RPM_BUILD_ROOT%{_sysconfdir}/logrotate.d/%{name}
 # make log directories
 mkdir -p $RPM_BUILD_ROOT%{_localstatedir}/log/%{name}
 mkdir -p $RPM_BUILD_ROOT%{_localstatedir}/log/%{name}.old
-# examples don't belong in datadir...
-rm -rf $RPM_BUILD_ROOT%{_datadir}/%{name}/examples
+
+# examples don't belong in libdir...
+rm -rf $RPM_BUILD_ROOT%/usr/lib/%{name}/examples
+# move scripts to proper place
+mv $RPM_BUILD_ROOT/usr/lib/%{name} $RPM_BUILD_ROOT%{_datadir}/%{name}
+
 ## these shouldn't be executable
 #chmod -x $RPM_BUILD_ROOT%{_sysconfdir}/sysconfig/%{name}
 # rhel7 uses systemd instead of sysV init, /etc/sysconfig/conman
@@ -126,8 +119,9 @@ fi
 
 %files
 %defattr(-,root,root,-)
-%doc AUTHORS ChangeLog COPYING FAQ NEWS
-%doc share/examples
+%license COPYING
+%doc AUTHORS FAQ NEWS
+%doc lib/examples
 %config(noreplace) %{_sysconfdir}/%{name}.conf
 # rhel7 does not use this file:
 #%config(noreplace) %{_sysconfdir}/sysconfig/%{name}
@@ -141,6 +135,9 @@ fi
 %{_mandir}/*/*
 
 %changelog
+* Tue Aug 29 2017 Ondrej Vasik <ovasik@redhat.com> - 0.2.8-1
+- updated to 0.2.8, spec cleanups, drop overflow hack(#1435840)
+
 * Fri May 13 2016 David Sommerseth <davids@redhat.com> - 0.2.7-15
 - Fix lost CFFLAGS/CXXFLAGS/LDFLAGS from RELRO/PIE fixes in 0.2.7-13 (1092546)
 
